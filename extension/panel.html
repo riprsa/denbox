@@ -14,6 +14,10 @@
   td.wide { width: 100%; white-space: normal; }
   td.num { text-align: right; }
   button { padding: 0 6px; }
+  #update { overflow-wrap: anywhere; }
+  #update details { margin-top: 4px; }
+  #update summary { cursor: pointer; }
+  #update pre { white-space: pre-wrap; max-height: 16em; overflow: auto; }
   .down { color: var(--bad); }
   meter { width: 120px; height: 6px; vertical-align: middle; background: #1a1a1a; border: 0; }
   meter::-webkit-meter-bar { background: #1a1a1a; border: 0; border-radius: 0; height: 6px; }
@@ -23,6 +27,10 @@
 <body>
   <main>
     <p id="error" class="bad" hidden></p>
+    <section id="update-section" hidden>
+      <h2>Environment <button id="apply" hidden>Apply</button><span id="apply-note" role="status"></span></h2>
+      <div id="update"></div>
+    </section>
     <section><h2>System</h2><div id="system"></div></section>
     <section><h2>Services <button id="restart-all">Restart all</button><span id="services-note"></span></h2><div id="services"></div></section>
     <section><h2>Ports</h2><div id="ports"></div></section>

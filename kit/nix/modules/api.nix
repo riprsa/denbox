@@ -24,6 +24,7 @@ in
       default = "127.0.0.1:48099";
       description = "Where denbox-api listens.";
     };
+    allowApply = lib.mkEnableOption "approval of pending builds via the private panel API";
     interface = lib.mkOption {
       type = lib.types.str;
       default = "eth0";
@@ -41,6 +42,7 @@ in
     denbox.services.denbox-api = pkgs.writeShellScript "denbox-api-service" ''
       export PATH=${lib.makeBinPath [ pkgs.iproute2 pkgs.coreutils ]}:$PATH
       export DENBOX_API_ADDRESS=${lib.escapeShellArg cfg.api.address}
+      export DENBOX_APPLY_COMMAND=${if cfg.api.allowApply && cfg.apply == "approve" then lib.getExe kit.runtime else "''"}
       export DENBOX_INTERFACE=${lib.escapeShellArg cfg.api.interface}
       export DENBOX_OPTIONAL_SERVICES=${lib.escapeShellArg (lib.concatStringsSep " " cfg.optionalServices)}
       export DENBOX_OPTIONAL_SERVICES_DIR="$HOME/.local/state/denbox/optional-services"

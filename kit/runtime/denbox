@@ -456,6 +456,12 @@ apply_pending() {
   revision=$(jq -r .revision "$state/pending.json")
   [[ -z $wanted || $wanted == "$revision" ]] ||
     { echo "$revision waits for approval, not $wanted" >&2; exit 65; }
+  # A followed input can change the build without changing the Git revision.
+  # The panel pins both. Recheck under state.lock, after any concurrent sync.
+  if [[ -n ${DENBOX_EXPECTED_STORE:-} && $(jq -r .store "$state/pending.json") != "$DENBOX_EXPECTED_STORE" ]]; then
+    echo 'The pending build changed; review it again' >&2
+    exit 65
+  fi
   follow=$(jq -cS .follow "$state/pending.json")
   [[ ! -s $state/bootstrap.json ]] || deadline=$(jq -r '.apply_timeout // 1800' "$state/bootstrap.json")
   activate_candidate "$deadline"

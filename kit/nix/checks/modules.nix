@@ -17,7 +17,7 @@ let
     ];
   };
   inherit (box.config.denbox) services;
-  approving = box.extendModules { modules = [{ denbox.apply = "approve"; }]; };
+  approving = box.extendModules { modules = [{ denbox.apply = "approve"; denbox.api.allowApply = true; }]; };
 in
 runCommand "denbox-modules-check" { } ''
   services=${box.activationPackage}/home-files/.config/denbox/services
@@ -31,5 +31,7 @@ runCommand "denbox-modules-check" { } ''
   # The mode the runtime reads from a built box.
   [[ ! -e ${box.activationPackage}/home-files/.config/denbox/apply ]] || fail "apply: a file without approval"
   [[ $(cat ${approving.activationPackage}/home-files/.config/denbox/apply) == approve ]] || fail "apply: not approve"
+  if grep -q 'DENBOX_APPLY_COMMAND=/nix/store/' ${services.denbox-api}; then fail "panel approval on by default"; fi
+  grep -q 'DENBOX_APPLY_COMMAND=/nix/store/.*bin/denbox' ${approving.config.denbox.services.denbox-api} || fail "missing panel approval"
   touch "$out"
 ''
