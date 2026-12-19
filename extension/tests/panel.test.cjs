@@ -60,7 +60,7 @@ for (const name of ["insertAdjacentHTML", "setAttribute", "setHTMLUnsafe"]) {
 
 // Runs panel.js after bundle.js, as panel.html does, with the box answering `state`.
 async function loadPanel(state, address = ADDRESS) {
-  const ids = ["error", "system", "services", "ports", "restart-all", "services-note"];
+  const ids = ["error", "update-section", "update", "apply", "apply-note", "system", "services", "ports", "restart-all", "services-note"];
   const elements = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const created = [];
   const document = {
@@ -74,11 +74,18 @@ async function loadPanel(state, address = ADDRESS) {
     addEventListener() {},
   };
   const chrome = { storage: { local: { get: async () => ({ "denbox:address": address }) } } };
-  const fetch = async () => ({ ok: true, status: 200, json: async () => structuredClone(state) });
+  const posts = [];
+  const fetch = async (url, options) => {
+    if (options.method === "POST") {
+      posts.push([url, JSON.parse(options.body)]);
+      return { ok: true, json: async () => ({ applying: state.update.pending.revision }) };
+    }
+    return { ok: true, json: async () => structuredClone(state) };
+  };
   const context = vm.createContext({ document, chrome, fetch, Node, setTimeout, clearTimeout, console, structuredClone, URL });
   vm.runInContext(`${source("bundle.js")}\n${source("panel.js")}\n;globalThis.__ready = ready;`, context);
   await context.__ready;
-  return { elements, created, context };
+  return { elements, created, context, posts };
 }
 
 // Every text node under `node`.
@@ -127,4 +134,48 @@ test("the panel's code has no way to turn data into markup or code", () => {
   for (const forbidden of [/innerHTML/, /outerHTML/, /insertAdjacentHTML/, /\beval\b/, /Function\(/, /document\.write/, /\.style\b/, /\bstyle:/, /\bhref\b/, /\bsrc\b/, /setAttribute/]) {
     assert.doesNotMatch(code, forbidden);
   }
+});
+
+test("only a confirmed pending build can be applied, with both identifiers", async () => {
+  const pending = { revision: "a".repeat(40), store: "/nix/store/new", box: "personal",
+    subject: EVIL, changes: [EVIL], apply: "auto", built: "2026-12-19T01:02:03Z" };
+  const state = { update: { applied: "c".repeat(40), pending } };
+  const { elements, context, posts } = await loadPanel(state);
+  const button = elements.apply;
+  assert.equal(button.hidden, false);
+  assert.match(elements.update.textContent, /apply automatically/);
+  assert.ok(texts(elements.update).includes(EVIL));
+  const details = elements.update.childNodes.at(-1);
+  await context.refresh();
+  assert.equal(elements.update.childNodes.at(-1), details);
+  context.confirm = () => false;
+  await button.listeners.click();
+  assert.equal(posts.length, 0);
+  context.confirm = (prompt) => prompt.includes(pending.revision);
+  await Promise.all([button.listeners.click(), button.listeners.click()]);
+  assert.deepEqual(posts, [[ADDRESS + "/apply", { revision: pending.revision, store: pending.store }]]);
+  state.update.applying = true;
+  await context.refresh();
+  assert.equal(button.disabled, true);
+  state.update = { applied: pending.revision, pending: null };
+  await context.refresh();
+  assert.equal(button.hidden, true);
+  assert.match(elements.update.textContent, /Active aaaaaaaaaa/);
+  assert.equal(elements["apply-note"].textContent, "");
+});
+
+test("approval is absent with an older API and unavailable on a failed refresh", async () => {
+  const state = {};
+  const { elements, context } = await loadPanel(state);
+  assert.equal(elements["update-section"].hidden, true);
+  state.update = { state: "unavailable", reason: EVIL };
+  await context.refresh();
+  assert.equal(elements.apply.hidden, true);
+  assert.equal(elements.update.textContent, EVIL);
+  state.update = { applied: "old", pending: { revision: "new", changes: [] }, failed: true };
+  await context.refresh();
+  assert.match(elements["apply-note"].textContent, /failed/);
+  context.fetch = async () => { throw new Error("disconnected"); };
+  await context.refresh();
+  assert.equal(elements.apply.disabled, true);
 });

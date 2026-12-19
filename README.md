@@ -54,6 +54,12 @@ shows the revision and what changes in the box, `denbox apply` activates it.
 The revision that turns this off waits for approval too. See
 [Sync](docs/design.md#sync).
 
+To approve from the extension's **Box** panel too, set
+`denbox.api.allowApply = true;` alongside `denbox.apply = "approve";`.
+Only enable this behind a private endpoint whose callers you trust to
+activate the box. The API has no login of its own. If the box already
+requires approval, use the CLI once to activate the API update.
+
 ## What a box asks of its host
 
 Ports, limits, the size of `/tmp` and `/dev/shm`, devices, capabilities,

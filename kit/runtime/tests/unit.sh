@@ -267,6 +267,12 @@ result=0
 grep -q "$four waits for approval" "$tmp/err" || fail "apply of another revision: $(cat "$tmp/err")"
 [[ $(count "$FAKE/activations") == $((activations + 1)) ]] || fail 'a refused apply activated'
 
+echo '# a panel approval of the same revision but a different build is refused'
+result=0
+DENBOX_EXPECTED_STORE=/nix/store/stale "$denbox" apply "$four" 2>"$tmp/err" || result=$?
+[[ $result == 65 && -s $DENBOX_STATE/pending.json ]] || fail 'accepted a different build'
+grep -q 'pending build changed' "$tmp/err" || fail 'wrong store mismatch error'
+
 echo '# a newer commit replaces the pending one, and apply activates it'
 echo five > "$repository/box/version"
 commit five
@@ -274,7 +280,7 @@ five=$(git -C "$repository" rev-parse HEAD)
 "$denbox" sync --once
 [[ $("$denbox" pending | jq -r .revision) == "$five" ]] || fail 'the newer commit is not the pending one'
 # As under a running sync loop, which holds its own lock between passes.
-flock "$DENBOX_RUN/sync.lock" "$denbox" apply "$five"
+DENBOX_EXPECTED_STORE=$("$denbox" pending | jq -r .store) flock "$DENBOX_RUN/sync.lock" "$denbox" apply "$five"
 [[ $(count "$FAKE/activations") == $((activations + 2)) && $(cat "$DENBOX_STATE/revision") == "$five" &&
    -z $("$denbox" pending) && ! -e $DENBOX_STATE/candidate ]] || fail 'apply did not activate the pending box'
 grep -q " applied $five\$" "$DENBOX_STATE/status" || fail "status after apply: $(cat "$DENBOX_STATE/status")"

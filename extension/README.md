@@ -29,6 +29,12 @@ The panel works with the box address alone. It is the first entry of the
 toolbar popup. Requests to the box carry the header `x-denbox-api: 1` and the
 profile's cookies, so a front door behind the profile's login works.
 
+When the box enables panel approval, **Box → Environment** shows the active
+revision. Expand **Review build** to inspect a pending change, then choose
+**Apply** and confirm. Services may reconnect. Check the active revision
+afterwards. If the build changed, review its replacement before trying again.
+An older API or a box without panel approval shows no Environment section.
+
 **Updates of the extension itself.** Copy a new version of this folder over the
 old one. Every 5 minutes the extension compares `version` in the manifest on
 disk with the one it runs and reloads itself when they differ. Bump `version`

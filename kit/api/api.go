@@ -20,6 +20,8 @@ import (
 
 // Options name the commands and paths the API works with; tests substitute fakes.
 type Options struct {
+	// ApplyCommand is the runtime executable. Empty disables panel approval.
+	ApplyCommand, StateDir string
 	// Service is the supervisor's command prefix, `denbox service` in a box;
 	// the API appends `status`, `start NAME`, `stop NAME` or `restart NAME`.
 	Service []string
@@ -45,6 +47,9 @@ type App struct {
 	Options
 	mu       sync.Mutex
 	previous *sample
+	updateMu sync.Mutex
+	applying *Update
+	failed   *target
 }
 
 func New(options Options) *App {
@@ -80,15 +85,20 @@ func (p Part[T]) MarshalJSON() ([]byte, error) {
 func part[T any](value T, err error) Part[T] { return Part[T]{value, err} }
 
 type State struct {
+	Update   *Part[Update]   `json:"update,omitempty"`
 	System   Part[System]    `json:"system"`
 	Services Part[[]Service] `json:"services"`
 	Ports    Part[[]Port]    `json:"ports"`
 }
 
-// state reads the three sections in parallel; one failing leaves the others.
+// state reads the sections in parallel; one failing leaves the others.
 func (a *App) state() State {
 	var state State
 	var wait sync.WaitGroup
+	if a.ApplyCommand != "" {
+		wait.Add(1)
+		go func() { defer wait.Done(); u := part(a.update()); state.Update = &u }()
+	}
 	wait.Add(3)
 	go func() { defer wait.Done(); state.System = part(a.system()) }()
 	go func() { defer wait.Done(); state.Services = part(a.services()) }()
@@ -131,7 +141,8 @@ func decode[T any](body []byte) (T, error) {
 
 func (a *App) routes() map[string]handler {
 	return map[string]handler{
-		"GET /state": func([]byte) (any, error) { return a.state(), nil },
+		"POST /apply": a.apply,
+		"GET /state":  func([]byte) (any, error) { return a.state(), nil },
 		"POST /services/restart": func(body []byte) (any, error) {
 			request, err := decode[struct {
 				Name string `json:"name"`

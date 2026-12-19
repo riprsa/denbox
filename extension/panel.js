@@ -137,11 +137,76 @@ function showPorts(ports) {
 }
 
 let state = null;
+let submitting = false;
+let shownBuild = null;
+
+function showUpdate(update) {
+  $("update-section").hidden = !update;
+  const button = $("apply");
+  button.hidden = true;
+  if (!update) return;
+  if (unavailable(update)) {
+    shownBuild = null;
+    return $("update").replaceChildren(el("span", { className: "bad" }, update.reason));
+  }
+  const pending = update.pending;
+  const short = (rev) => rev.slice(0, 10);
+  const note = $("apply-note");
+  const busy = submitting || update.applying;
+  button.hidden = !pending;
+  button.disabled = busy || !$("error").hidden;
+  button.textContent = busy ? "Applying…" : "Apply";
+
+  // Polling must not collapse the diff while the user is reviewing it.
+  const key = JSON.stringify([update.applied, pending]);
+  if (key !== shownBuild) {
+    note.textContent = "";
+    const lines = [el("span", { className: "muted" }, "Active ", short(update.applied))];
+    if (pending) {
+      lines.push(" → ", pending.box, " ", short(pending.revision), " · ", pending.subject);
+      if (pending.apply === "auto") lines.push(el("div", { className: "bad" }, "After this update, builds apply automatically."));
+      lines.push(el("details", {},
+        el("summary", {}, "Review build · ", pending.changes.length, " changes"),
+        el("pre", {}, [pending.revision, pending.built, pending.store, "", ...pending.changes].join("\n"))));
+    }
+    $("update").replaceChildren(...lines);
+    shownBuild = key;
+  }
+  if (update.failed && !busy) {
+    note.className = "bad";
+    note.textContent = "Apply failed. Check denbox-api logs.";
+  }
+}
+
+async function approve() {
+  const pending = state?.update?.pending;
+  if (!pending || submitting || state.update.applying || !$("error").hidden) return;
+  const { revision, store, box } = pending;
+  const warning = pending.apply === "auto" ? "\nFuture builds will apply automatically." : "";
+  if (!confirm(`Apply ${revision} to ${box}?\nChanged services may restart.${warning}`)) return;
+  submitting = true;
+  const note = $("apply-note");
+  note.className = "muted";
+  note.textContent = "";
+  render();
+  try {
+    const reply = await api("/apply", { revision, store });
+    if (reply?.applying !== revision) throw new Error("Unexpected approval response");
+    note.textContent = "Requested. Checking active revision…";
+  } catch (error) {
+    note.className = "bad";
+    note.textContent = message(error);
+  } finally {
+    submitting = false;
+    await refresh();
+  }
+}
 
 // Shows each section; one whose data has an unexpected shape says so in place.
 function render() {
   if (!state) return;
   for (const [id, show, value] of [
+    ["update", showUpdate, state.update],
     ["system", showSystem, state.system],
     ["services", showServices, state.services],
     ["ports", showPorts, state.ports],
@@ -185,6 +250,7 @@ async function start() {
     return;
   }
   api = boxApi(address);
+  $("apply").addEventListener("click", approve);
   $("restart-all").addEventListener("click", () => act("all", "/services/restart", { name: "all" }));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void refresh();

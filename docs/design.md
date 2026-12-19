@@ -383,11 +383,21 @@ other pages from calling the API; it does not authenticate anyone.
 
 | Route | Does |
 | --- | --- |
-| `GET /state` | `{ system, services, ports }`; a failing section is `{"state":"unavailable","reason":"..."}` |
+| `GET /state` | `{ system, services, ports }` plus `update` when panel approval is enabled; a failing section is `{"state":"unavailable","reason":"..."}` |
 | `POST /services/restart` | `{ "name": "..." }` |
 | `POST /services/toggle` | `{ "name": "...", "on": true }`, optional services only |
+| `POST /apply` | `{ "revision": "...", "store": "..." }` for the exact pending build |
 
-It talks to the supervisor only through `denbox service ...`.
+Panel approval is off by default. It requires both `denbox.api.allowApply`
+and approval mode, and gives callers of this private API the ability to
+activate a pending build. Restrict access at the front door. The confirmation
+in the extension prevents accidental clicks and provides no authentication.
+
+The panel reads the applied revision and a subset of `denbox pending`.
+A request for a replaced build returns 409. The runtime checks both identifiers
+again under the same lock as sync, including when only a followed input has
+changed. The response acknowledges the start. Activation can restart the API,
+so check the active revision in the next state response.
 
 ## Trust
 
