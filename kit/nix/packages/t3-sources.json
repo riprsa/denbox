@@ -1,14 +1,14 @@
 {
   "channel": "nightly",
-  "version": "0.1.17-nightly.20261215.6288",
+  "version": "0.1.18-nightly.20261223.6701",
   "sources": {
     "x86_64-linux": {
-      "url": "https://github.com/pingdotgg/t3code/releases/download/v0.1.17-nightly.20261215.6288/t3-0.1.17-nightly.20261215.6288-linux-x64.tar.gz",
-      "hash": "sha256-yf9idtPGPx1Gr+MKwA/AVJduKwhtJNeVpsDnUlR+3Vk="
+      "url": "https://github.com/pingdotgg/t3code/releases/download/v0.1.18-nightly.20261223.6701/t3-0.1.18-nightly.20261223.6701-linux-x64.tar.gz",
+      "hash": "sha256-KH6mnu7Sf2wCc7NYtrRsPXQTGKAi6q9ubo35/LmAO2A="
     },
     "aarch64-linux": {
-      "url": "https://github.com/pingdotgg/t3code/releases/download/v0.1.17-nightly.20261215.6288/t3-0.1.17-nightly.20261215.6288-linux-arm64.tar.gz",
-      "hash": "sha256-0IF4ulBPLf9JE8RNTOuSWmlx4lYhV6AvJUqw3AvsqvI="
+      "url": "https://github.com/pingdotgg/t3code/releases/download/v0.1.18-nightly.20261223.6701/t3-0.1.18-nightly.20261223.6701-linux-arm64.tar.gz",
+      "hash": "sha256-AKtFWhMkQzBp5s0IRhXQf5O8Zqkaeybs8AJw0t4amGI="
     }
   }
 }
